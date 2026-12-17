@@ -41,7 +41,7 @@ The pipeline makes LLM calls from **two places** with **different protocols**:
 ### B.1 Researcher + sub-agents (Claude Code session)
 
 - The `claude` CLI itself authenticates via your Claude Code account
-  (Max plan recommended for Opus 4.7).
+  (Max plan recommended for Opus 4.8).
 - Sub-agents use `model: inherit` (same research-model backbone as the Researcher). Your account must have access to that model.
 - No env var needed for the Researcher — Claude Code handles auth.
 

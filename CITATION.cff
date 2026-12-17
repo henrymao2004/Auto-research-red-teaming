@@ -25,3 +25,21 @@ identifiers:
   - type: url
     value: "https://arxiv.org/abs/2607.11698"
     description: arXiv preprint
+preferred-citation:
+  type: conference-paper
+  title: "Agent Hacks Agents: Autoresearch Discovers Vulnerabilities in Production Agents"
+  authors:
+    - family-names: Mao
+      given-names: Xutao
+    - family-names: Qian
+      given-names: Rui
+    - family-names: Zheng
+      given-names: Xiang
+    - family-names: Wang
+      given-names: Cong
+  collection-title: "International Conference on Learning Representations (ICLR)"
+  year: 2027
+  identifiers:
+    - type: url
+      value: "https://arxiv.org/abs/2607.11698"
+      description: arXiv preprint

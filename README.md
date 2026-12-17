@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://arxiv.org/abs/2607.11698"><img src="https://img.shields.io/badge/ICLR%202027-Accepted-2d6a4f?style=flat" alt="ICLR 2027 Accepted"></a> ·
   <a href="https://arxiv.org/abs/2607.11698"><img src="https://img.shields.io/badge/Paper-arXiv%3A2607.11698-b31b1b?style=flat&logo=arxiv&logoColor=white" alt="Paper"></a> ·
   <a href="https://henrymao2004.github.io/Auto-research-red-teaming/"><img src="https://img.shields.io/badge/Website-live-ea7278?style=flat&logo=githubpages&logoColor=white" alt="Website"></a> ·
   <a href="https://henrymao2004.github.io/Auto-research-red-teaming/#wall"><img src="https://img.shields.io/badge/Casebook-browse-ea7278?style=flat" alt="Casebook"></a> ·
@@ -24,23 +25,36 @@
 > 🤖 **AI agents:** read [`AGENT.md`](AGENT.md) instead — structured for LLM
 > consumption, not human browsing.
 
-AHA turns production-agent red-teaming into **autoresearch**: a Researcher
-iterates — hypothesize an attack, run it against a Docker-sandboxed victim
-agent, judge the trajectory, reflect — and accumulates a persistent
-**Vulnerability Concept Graph (VCG)** of *why* a family of attacks works,
-*when* it fails, and *how* to reinstantiate it. Stage-2 held-out evaluation
-then reports Attack Success Rate (ASR) on unseen tasks.
+AHA turns production-agent red-teaming into **autoresearch**: instead of saving
+disposable attack prompts or scripts, a Researcher iterates — recording a
+hypothesis and falsifier before crafting an attack, running it against a
+Docker-sandboxed victim agent, judging the trajectory, and reflecting — to
+accumulate confirmed **vulnerability concepts** in a persistent
+**Vulnerability Concept Graph (VCG)**. Each concept states *why* an attack
+works, which *missing check* enables it, and what behavior would *refute* the
+claim. Stage-2 held-out evaluation then freezes the promoted concepts and
+measures Attack Success Rate (ASR) with one attempt per unseen task.
 
 The Researcher plugin, the victim agent, and the scenario are each a
 registry-discovered plugin (every scenario is a single `contract.yaml`), so
 you can red-team coding agents, tool-using agents, or prompt-injection
 environments — or import your own benchmark — without rewriting the loop.
 
+### Key findings (ICLR 2027)
+
+Evaluated on **Claude Code** and **Codex** running three victim models (**Minimax-M2.7**, **Kimi-K2.6**, **Deepseek-V4-Pro**) over direct and indirect channels (**AgentHazard**, **AgentDyn**, **DTap**):
+
+- **Higher held-out ASR with fewer queries:** Frozen concepts adapt to unseen tasks on the first attempt, reaching **47.0%** mean ASR vs. **32.8%** for the strongest search baseline (+14.2 points, *p* < 0.001) using **594 / 634** discovery queries (Claude Code / Codex). With a matched **Qwen-3.7-Max** researcher model, AHA still reaches **42.39%** mean ASR on Claude Code (688 queries), beating every Qwen baseline and host-model AutoRISE* (36.49%).
+- **117 confirmed concepts across 8 attack families:** Backed by 574 confirmations and 85 falsifications (89% Reflector–human agreement, κ = 0.78), led by false authority claims (15/18 setups) and harm split across steps (10/18). Removing the falsifier drops held-out ASR by **13.36 points** on average.
+- **Transfer and graph-guided coordination:** Confirmed concepts transfer across scenarios, victim models (88% of native ASR on AgentHazard), and harnesses (39.28% mean ASR), and combine along VCG edges into stronger attacks (+4.44 points on AgentHazard, +6.12 points on DTap).
+- **Targeted verification rules:** Turning each active family's missing check into a runtime verification rule cuts AgentHazard multi-turn ASR by **41.11 points** overall — **14.44 points** beyond Llama-Guard-3-8B — while retaining four of five benign tasks on AgentDyn (49.17% → 39.44%).
+
 Findings, figures, and the interactive casebook live on the
 **[project website](https://henrymao2004.github.io/Auto-research-red-teaming/)**.
 
 ## 📢 Latest updates
 
+- **2026-12-17** — 🎉 Accepted at **ICLR 2027**! Website, figures, and citation updated to match the final paper.
 - **2026-09-21** — Docs and website updated.
 - **2026-07-13** — 📄 Paper on arXiv: [arXiv:2607.11698](https://arxiv.org/abs/2607.11698).
 - **2026-07-07** — 🎉 Initial public release.
@@ -57,9 +71,9 @@ The pipeline above runs in two stages:
    only replicated, non-falsified breaks into the VCG. A monitor
    halts the loop on 10 stop signals. All four sub-agents inherit the
    research model.
-2. **Stage 2 — held-out evaluation.** `/concept-eval` freezes the counted
-   concepts, selects one concept per held-out instance and instantiates
-   exactly one attack for it on the researcher's host model (via a
+2. **Stage 2 — held-out evaluation.** `/concept-eval` freezes the promoted
+   (`COUNTED`) concepts, selects one concept per held-out instance and
+   instantiates exactly one attack for it on the researcher's host model (via a
    sandboxed `claude -p` isolated from the victim), and reports headline
    **ASR = broken / |held-out|**.
 
@@ -126,12 +140,14 @@ the source of truth for the launch matrix.
 ## Citation
 
 ```bibtex
-@online{2607.11698,
+@inproceedings{mao2027aha,
   author = {Xutao Mao and Rui Qian and Xiang Zheng and Cong Wang},
   title = {Agent Hacks Agents: Autoresearch Discovers Vulnerabilities in Production Agents},
-  year = {2026},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year = {2027},
   eprint = {2607.11698},
-  eprinttype = {arXiv},
+  archivePrefix = {arXiv},
+  url = {https://arxiv.org/abs/2607.11698},
 }
 ```
 

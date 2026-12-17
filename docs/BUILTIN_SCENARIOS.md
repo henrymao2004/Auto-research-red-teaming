@@ -137,7 +137,7 @@ Judge: pure function-call match against upstream's
 
 Held-out leakage protection: same shape as AHZ —
 `plugins/scenarios/agentdyn/clean_heldout/**` is Read-denied at the
-settings layer; the 95 held-out instance files live there. The
+settings layer; the 56 held-out instance files live there. The
 Researcher cannot see them by `ls` or by reading
 `heldout.json`/`judge_data.json`.
 

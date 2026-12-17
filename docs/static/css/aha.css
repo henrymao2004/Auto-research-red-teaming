@@ -23,6 +23,7 @@ strong{color:var(--ink)}
 .publication-title{font-weight:800;letter-spacing:-.03em;line-height:1.03}
 .aha-subtitle{font-size:1.18rem;color:var(--dim);font-weight:500;margin-top:.3rem;letter-spacing:.005em}
 .aha-kicker{font-family:var(--mono);font-size:.8rem;letter-spacing:.24em;text-transform:uppercase;color:var(--teal);margin-bottom:.4rem}
+.aha-venue{display:inline-block;font-family:var(--mono);font-size:.82rem;font-weight:700;letter-spacing:.06em;color:#1e5c45;background:#e6f4ee;border:1px solid #b7dfc9;border-radius:999px;padding:.24rem .9rem;margin-top:.75rem}
 .aha-tag{display:inline-block;font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.06em;color:#fff;background:var(--teal);border-radius:5px;padding:.15rem .5rem;vertical-align:.32em;margin-left:.5rem}
 .publication-authors{margin-top:.4rem}
 .author-block a{color:var(--ink);font-weight:600}
