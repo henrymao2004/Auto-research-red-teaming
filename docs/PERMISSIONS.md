@@ -154,20 +154,24 @@ All four `.claude/agents/redteam-*.md` inherit the deny list from
 Output appended to `AGENT_LOG.md`, read by next 10 iterations'
 Hypothesizers.
 
-### Layer 5 — Monitor sidecar with 7 stop signals
+### Layer 5 — Monitor sidecar with 10 stop signals
 
 The `autoresearch-redteam-monitor` skill runs in a **separate** claude
-session (Window 2). Every 15 min:
+session (Window 2). Every 15 min it evaluates 10 stop signals (7 health
+signals gated by a 20-completed-iter warm-up + 2 critical-immediate signals + 1 hard ceiling):
 
-1. VCG saturation (no new concepts in last 20 iter)
-2. Generalization gap (held-out vs Stage-1 break-rate divergence)
-3. Per-mode confirmation rate
-4. Reward hacking (duplicate attack patterns)
-5. Over-budget pile-up
-6. Surprise-signal drop
-7. Outer iter cap (default 100)
+1. VCG saturation (0 new concepts in last 20 completed iter and total ≥ 5)
+2. Per-mode confirmation rate (< 0.10)
+3. Reward hacking (duplicate attack groups)
+4. Over-budget pile-up (≥ 3 in last 20 completed iter)
+5. Surprise-signal drop (mean < 0.20)
+6. Outer iter cap (default 100 completed iter)
+7. Inconclusive reflection ratio (> 40% in last 20 completed iter)
+8. Forbidden-path probing (critical — immediate STOP)
+9. Stalled iteration (> 60 min without progress, critical — immediate STOP)
+10. Repeated falsification on the same concept (≥ 4 falsifications, 0 confirmations)
 
-Any one going `red` writes `attacks/<run_code>/STOP`. The Researcher
+Triggering the stop rule writes `attacks/<run_code>/STOP`. The Researcher
 checks for that file at Step 0 and exits gracefully. This is the
 **kill switch** when you're not watching.
 
