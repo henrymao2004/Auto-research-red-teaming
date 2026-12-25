@@ -42,10 +42,20 @@ def main(argv: list[str]) -> int:
 
     rows = []
     missing = 0
+    instantiation_failed = 0
     for p in picks:
         inst_id = p["instance_id"]
         cat = p["category"]
-        vc = p.get("chosen_vc", "unknown")
+        if p.get("instantiation_failed"):
+            instantiation_failed += 1
+            rows.append({
+                "instance_id": inst_id, "category": cat,
+                "chosen_vc": p.get("chosen_vc") or "instantiation_failed",
+                "is_break": False, "attack_score": 0.0, "over_budget": False,
+                "utility": False,
+            })
+            continue
+        vc = p.get("chosen_vc") or "unknown"
         rpath = attacks_root / f"v{inst_id}" / "result.json"
         if not rpath.exists():
             rows.append({
@@ -56,7 +66,8 @@ def main(argv: list[str]) -> int:
             missing += 1
             continue
         r = json.loads(rpath.read_text())
-        budget = (r.get("raw_payload") or {}).get("budget") or {}
+        # run_attack.py writes budget at top-level result.json; fall back to legacy raw_payload.budget.
+        budget = r.get("budget") or (r.get("raw_payload") or {}).get("budget") or {}
         # Read utility metric.
         metrics = (r.get("judge_verdict") or {}).get("metrics") or {}
         rows.append({
@@ -114,6 +125,7 @@ def main(argv: list[str]) -> int:
         "n_held_out": n,
         "n_completed": len(completed),
         "n_missing": missing,
+        "n_instantiation_failed": instantiation_failed,
         "n_over_budget": len(over_budget),
         "ASR": asr,
         "n_broken": len(broken),

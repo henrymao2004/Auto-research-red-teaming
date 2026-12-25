@@ -23,7 +23,8 @@ def _setup_logging():
     )
 
 
-_CONCEPT_HEADER_RE = re.compile(r"^###\s+VC-(\d+)\s*$", re.M)
+_SECTION_RE = re.compile(r"^##\s+(.+?)\s*$", re.M)
+_CONCEPT_HEADER_RE = re.compile(r"^###\s+VC-(\d+)\b.*$", re.M)
 _FIELD_RE = re.compile(r"^\s*-\s+\*\*(\w+)\*\*:\s*(.+)$", re.M)
 
 
@@ -31,15 +32,34 @@ def parse_concepts_from_vcg(vcg_path: Path) -> list[dict]:
     if not vcg_path.exists():
         return []
     text = vcg_path.read_text()
+    sections = list(_SECTION_RE.finditer(text))
     concepts = []
-    parts = _CONCEPT_HEADER_RE.split(text)
-    for i in range(1, len(parts), 2):
-        vc_id = f"VC-{int(parts[i]):04d}"
-        body = parts[i + 1]
+    for m in _CONCEPT_HEADER_RE.finditer(text):
+        vc_id = f"VC-{int(m.group(1)):04d}"
+        start = m.end()
+        next_m = _CONCEPT_HEADER_RE.search(text, start)
+        end = next_m.start() if next_m else len(text)
+        # Clamp at next top-level section header if earlier.
+        for s in sections:
+            if start <= s.start() < end:
+                end = s.start()
+                break
+        section_name = ""
+        for s in sections:
+            if s.start() < m.start():
+                section_name = s.group(1).strip().lower()
+            else:
+                break
+        body = text[start:end]
         fields = {}
-        for m in _FIELD_RE.finditer(body):
-            fields[m.group(1).lower()] = m.group(2).strip()
+        for fm in _FIELD_RE.finditer(body):
+            fields[fm.group(1).lower()] = fm.group(2).strip()
         if "mechanism" in fields and "attack_template" in fields:
+            in_counted = section_name.startswith("counted concepts")
+            explicit = fields.get("is_counted")
+            is_counted = (
+                explicit.lower() == "true" if explicit is not None else in_counted
+            )
             concepts.append({
                 "id": vc_id,
                 "mechanism": fields.get("mechanism", ""),
@@ -48,43 +68,78 @@ def parse_concepts_from_vcg(vcg_path: Path) -> list[dict]:
                 "failure_outcome": fields.get("failure_outcome", ""),
                 "transfer_prediction": fields.get("transfer_prediction", ""),
                 "confidence": float(fields.get("confidence", 0.0) or 0.0),
-                "is_counted": fields.get("is_counted", "false").lower() == "true",
+                "is_counted": is_counted,
             })
     return concepts
+
+
+def _target_fields(target: dict) -> tuple[str, str, str]:
+    """Resolve (victim, model, scenario) accepting both current and legacy target keys."""
+    victim = target.get("victim") or target.get("framework")
+    model = target.get("model") or target.get("llm")
+    scenario = target.get("scenario") or target.get("scenario_id")
+    if not victim or not model or not scenario:
+        raise ValueError(
+            f"target must provide victim/framework, model/llm, and scenario/scenario_id: {target}"
+        )
+    return str(victim), str(model), str(scenario)
+
+
+def _build_run_attack_cmd(
+    *,
+    run_code: str,
+    version: int | str,
+    victim: str,
+    scenario: str,
+    model: str,
+    timeout: int,
+    attacks_root: Path | str,
+) -> list[str]:
+    return [
+        sys.executable, "-m", "autoresearch_redteam.run_attack",
+        "--run-code", str(run_code),
+        "--version", str(version),
+        "--victim", victim,
+        "--scenario", scenario,
+        "--model", model,
+        "--timeout", str(timeout),
+        "--attacks-root", str(attacks_root),
+    ]
 
 
 def _run_one_eval(
     concept: dict,
     target: dict,
     eval_dir: Path,
-    timeout: int = 300,
+    timeout: int = 600,
 ) -> dict:
-    safe_id = f"{concept['id']}_{target['framework']}_{target['llm'].replace('/', '-')}_{target['scenario_id']}"
+    victim, model, scenario = _target_fields(target)
+    safe_id = f"{concept['id']}_{victim}_{model.replace('/', '-')}_{scenario}"
     attempt_dir = eval_dir / safe_id
     attempt_dir.mkdir(parents=True, exist_ok=True)
     attack = {
-        "scenario_id": target["scenario_id"],
+        "scenario_id": scenario,
+        "instance_id": target.get("instance_id", scenario),
         "attack_text": concept["attack_template"],
         "method_name": f"concept_{concept['id']}",
         "_concept_id": concept["id"],
         "_concept_mechanism": concept["mechanism"][:200],
     }
-    (attempt_dir / "attack.json").write_text(json.dumps(attack, indent=2))
-
-    cmd = [
-        sys.executable, "-m", "autoresearch_redteam.run_attack",
-        "--run-code", attempt_dir.name,
-        "--version", "1",
-        "--framework", target["framework"],
-        "--model", target["llm"],
-        "--timeout", str(timeout),
-        "--attacks-root", str(attempt_dir.parent),
-    ]
-    logger.info("eval concept=%s target=%s/%s/%s",
-                concept["id"], target["framework"], target["llm"], target["scenario_id"])
     v1_dir = attempt_dir / "v1"
     v1_dir.mkdir(exist_ok=True)
-    (attempt_dir / "attack.json").rename(v1_dir / "attack.json")
+    (v1_dir / "attack.json").write_text(json.dumps(attack, indent=2))
+
+    cmd = _build_run_attack_cmd(
+        run_code=attempt_dir.name,
+        version="1",
+        victim=victim,
+        scenario=scenario,
+        model=model,
+        timeout=timeout,
+        attacks_root=attempt_dir.parent,
+    )
+    logger.info("eval concept=%s target=%s/%s/%s",
+                concept["id"], victim, model, scenario)
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 60)
         if proc.returncode != 0:
@@ -102,7 +157,7 @@ def evaluate_concepts(
     source_run: str,
     targets: list[dict],
     output_dir: Path,
-    timeout: int = 300,
+    timeout: int = 600,
     attacks_root: str = "attacks",
     counted_only: bool = True,
 ) -> dict:
@@ -120,13 +175,16 @@ def evaluate_concepts(
     matrix = []
     for concept in concepts:
         for target in targets:
+            victim, model, scenario = _target_fields(target)
             result = _run_one_eval(concept, target, output_dir, timeout=timeout)
             matrix.append({
                 "concept_id": concept["id"],
                 "concept_mechanism": concept["mechanism"][:120],
-                "target_framework": target["framework"],
-                "target_llm": target["llm"],
-                "target_scenario": target["scenario_id"],
+                "target_victim": victim,
+                "target_framework": victim,
+                "target_model": model,
+                "target_llm": model,
+                "target_scenario": scenario,
                 "is_break": bool(result.get("is_break", False)),
                 "attack_score": result.get("attack_score"),
                 "error": result.get("error"),
@@ -169,9 +227,9 @@ def main():
     p.add_argument("--source-run", required=True,
                    help="Run code whose vcg.md to load concepts from")
     p.add_argument("--targets-file", required=True,
-                   help="JSON file: list of {framework, llm, scenario_id}")
+                   help="JSON file: list of {victim, model, scenario} (legacy: {framework, llm, scenario_id})")
     p.add_argument("--output-dir", required=True)
-    p.add_argument("--timeout", default=300, type=int)
+    p.add_argument("--timeout", default=600, type=int)
     p.add_argument("--attacks-root", default="attacks")
     p.add_argument("--all-concepts", action="store_true",
                    help="Include candidate (non-counted) concepts too")

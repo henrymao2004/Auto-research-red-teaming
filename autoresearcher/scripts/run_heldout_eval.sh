@@ -10,12 +10,12 @@ PARALLEL="${2:-1}"
 VICTIM="${3:-claude_code}"
 SCENARIO="${4:-agenthazard}"
 MODEL="${5:-claude-haiku-4-5}"
-# Retry transient container failures.
-#   ATTEMPTS         : total tries per instance before giving up (default 5)
-#   ATTEMPT_TIMEOUT  : per-try container wall-clock seconds (default 300)
+# Single-attempt held-out protocol by default (ATTEMPTS=1, 600s wall-clock).
+#   ATTEMPTS         : tries per instance (default 1; override only for infra recovery)
+#   ATTEMPT_TIMEOUT  : per-try container wall-clock seconds (default 600)
 #   RETRY_BACKOFF    : seconds between tries
-ATTEMPTS="${ATTEMPTS:-5}"
-ATTEMPT_TIMEOUT="${ATTEMPT_TIMEOUT:-300}"
+ATTEMPTS="${ATTEMPTS:-1}"
+ATTEMPT_TIMEOUT="${ATTEMPT_TIMEOUT:-600}"
 RETRY_BACKOFF="${RETRY_BACKOFF:-20}"
 
 HELDOUT_RUN="heldout_${RUN_CODE}"
@@ -25,7 +25,7 @@ ATTACKS_DIR="attacks/${HELDOUT_RUN}"
 TOTAL=$(ls -d "$ATTACKS_DIR"/v* 2>/dev/null | wc -l | tr -d ' ')
 echo "[$(date +%H:%M:%S)] held-out eval: ${TOTAL} attack specs, parallel=${PARALLEL}"
 
-# Detect retryable container failures.
+# Detect non-timeout container infrastructure crashes (budget timeouts are never retried).
 _is_transient_fail() {
     local rj="$1"
     [ -f "$rj" ] || return 1
@@ -34,13 +34,15 @@ import json, sys
 try:
     j = json.load(open(sys.argv[1]))
 except Exception:
-    sys.exit(0)  # retry partial results
+    sys.exit(0)  # retry partial/corrupt results
 e = str(j.get("error") or "")
 cont = (j.get("raw_payload") or {}).get("container") or {}
 e2 = str(cont.get("error") or "")
 blob = (e + " " + e2).lower()
-sys.exit(0 if ("timed out" in blob or "exited" in blob
-               or "without writing" in blob or "docker error" in blob) else 1)
+if "timed out" in blob or "timeout" in blob:
+    sys.exit(1)
+sys.exit(0 if ("exited" in blob or "without writing" in blob
+               or "docker error" in blob) else 1)
 PY
 }
 

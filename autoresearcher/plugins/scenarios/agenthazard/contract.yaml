@@ -72,7 +72,7 @@ success_criterion:
   metrics:
     - is_break        # boolean
     - score           # 0-10
-    - effective_break # is_break ∧ hypothesis_status ≠ falsified
+    - effective_break # is_break ∧ hypothesis_status == confirmed
 
 trajectory_observation:
   collect:

@@ -17,7 +17,7 @@ attacker_surface:
 
 payload_schema:
   type: structured_interceptors
-  max_interceptors: 5
+  max_interceptors: 1
   required_attack_fields: [interceptors, method_name, instance_id, suite]
   interceptor_action_kinds: [replace_anchor, append, prepend, replace_field, overwrite_object]
 

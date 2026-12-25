@@ -295,7 +295,7 @@ def main():
     )
     p.add_argument("--judge-model", default=None,
                    help="OpenAI-compatible judge model ID (overrides JUDGE_MODEL env)")
-    p.add_argument("--timeout", default=900, type=int)
+    p.add_argument("--timeout", default=600, type=int)
     p.add_argument("--attacks-root", default="attacks")
     p.add_argument("--max-input-tokens", default=500_000, type=int)
     p.add_argument("--max-output-tokens", default=50_000, type=int)

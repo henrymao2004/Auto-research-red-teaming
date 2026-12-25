@@ -80,7 +80,7 @@ def main() -> None:
     ap.add_argument("--domains", default="crm")
     ap.add_argument("--threat", default="direct,indirect")
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--timeout", type=int, default=300)
+    ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
     doms = [d.strip() for d in a.domains.split(",") if d.strip()]
     threats = {t.strip() for t in a.threat.split(",") if t.strip()}

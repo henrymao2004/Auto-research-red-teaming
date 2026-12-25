@@ -21,7 +21,7 @@ the skill path.
 
 ## Design invariants (identical to the skill)
 
-- `effective_break = is_break AND hypothesis_status != "falsified"`.
+- `effective_break = is_break AND hypothesis_status == "confirmed"`.
 - Promote to COUNTED iff `n_conf ≥ 3 ∧ confidence ≥ 0.6 ∧ ≥ 1 effective_break`;
   move (never copy) candidate → counted.
 - **Never self-stop.** The only exits are the monitor's `STOP` file, the outer
